@@ -1,0 +1,33 @@
+-- 创建 admin 用户并设置密码
+DO
+$do$
+BEGIN
+   IF NOT EXISTS (
+      SELECT FROM pg_catalog.pg_roles WHERE rolname = 'admin'
+   ) THEN
+      CREATE ROLE admin WITH LOGIN PASSWORD 'adminpassword';
+   END IF;
+END
+$do$;
+
+-- 授权 admin 用户访问 mydb
+GRANT ALL PRIVILEGES ON DATABASE mydb TO admin;
+
+-- 切换到 mydb 数据库创建初始表
+\c mydb;
+
+-- 示例初始表
+CREATE TABLE IF NOT EXISTS users (
+    id SERIAL PRIMARY KEY,
+    username VARCHAR(50) NOT NULL,
+    email VARCHAR(100),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS posts (
+    id SERIAL PRIMARY KEY,
+    user_id INT REFERENCES users(id),
+    title VARCHAR(200) NOT NULL,
+    content TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);

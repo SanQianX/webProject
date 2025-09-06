@@ -1,0 +1,63 @@
+services:
+  db:
+    image: postgres:14-alpine
+    container_name: chat-db
+    environment:
+      POSTGRES_USER: admin  # 匹配代码中的admin用户
+      POSTGRES_PASSWORD: "123456"  # 匹配代码中的密码
+      POSTGRES_DB: hxjdb  # 匹配代码中的hxjdb数据库
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      # 可选：数据库初始化脚本
+      # - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "5432:5432"
+    networks:
+      - chat-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d hxjdb"]  # 使用正确的用户和数据库名
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    command: >
+      sh -c "mkdir -p /var/lib/postgresql/data/pgdata &&
+             chown -R postgres:postgres /var/lib/postgresql/data &&
+             exec su-exec postgres /usr/local/bin/docker-entrypoint.sh postgres"
+
+  backend:
+    build: ./backend
+    container_name: chat-backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      - DATABASE_URL=postgresql://admin:123456@db:5432/hxjdb  # 匹配代码中的连接字符串
+      - ENVIRONMENT=development
+      - PORT=8000
+    ports:
+      - "8000:8000"
+    networks:
+      - chat-network
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    container_name: chat-frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    networks:
+      - chat-network
+    restart: unless-stopped
+
+networks:
+  chat-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+    driver: local
